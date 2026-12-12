@@ -1,0 +1,124 @@
+body.main-page {
+    background-image: url('../images/scenic.jpg');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    margin: 0;
+    padding-bottom: 0;
+}
+
+body{
+    background-color: rgb(215, 211, 211);
+    color:rgb(3, 3, 2);
+    text-align: center;
+}
+
+ol {
+    width: 100%;
+    max-width: 500px;
+    box-sizing: border-box;
+    margin: 0 auto;
+    padding-left: 0;
+    list-style-position: inside;
+    text-align: left;
+}
+
+ul {
+    padding-left: 1rem;
+    list-style-position: inside;
+}
+
+.city-image {
+    display: block;
+    width: 100%;
+    max-width: 500px;
+    height: auto;
+    margin: 1rem auto;
+}
+.page-container {
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.page-header {
+    text-align: center;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-weight: bold;
+    font-size: 2.5rem;
+}
+
+.page-header2 {
+    text-align: center;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    font-weight: bold;
+    font-size: 1.5rem;
+}
+
+.country-list {
+    font-size: 1.2rem;
+    padding: 100px;
+    margin: 0 auto;
+}
+footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    padding: 1rem;
+    background-color: #f8f9fa;
+    box-sizing: border-box;
+}
+body {
+    padding-bottom: 4rem;
+}
+.video-container {
+    position: relative;
+    width: 100%;
+    max-width: 900px;
+    margin: 2rem auto;
+    aspect-ratio: 16 / 9;
+}
+.video-container iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+.tableau-graph {
+    position: relative;
+    border: none;
+    width: 100%;
+    height: 600px;
+    max-width: 1000px;
+    margin: 2rem auto;
+}
+.tableau-graph iframe {
+    display: block;
+    width: 100%;
+    min-height: 600px;
+    border: none;
+}
+.on-page-anchors {
+    display: flex;
+    justify-content: center;
+    font-size: 1rem;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    gap: 6rem;
+    flex-wrap: wrap;
+    margin-top: 1rem;
+}
+.main-footer {
+    position: relative;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+    margin-bottom: 0;
+    padding: 1rem 0;
+    background-color: #f8f9fa;
+    box-sizing: border-box;
+}
+.main-foot-links {
+    display: flex;
+    justify-content: center;
+    gap: 2rem;
+}
