@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skybound Flight Simulator</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --ink: #dbeafe;
+            --muted: #93b4cf;
+            --panel: rgba(5, 21, 35, 0.88);
+            --line: rgba(157, 212, 255, 0.22);
+            --cyan: #5eead4;
+            --amber: #fbbf24;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            overflow: hidden;
+            background: #071827;
+            color: var(--ink);
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        .hud {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+        }
+
+        .topbar {
+            position: absolute;
+            top: 1rem;
+            left: 50%;
+            display: flex;
+            gap: 0.65rem;
+            transform: translateX(-50%);
+        }
+
+        .instrument,
+        .status-panel,
+        .help-panel {
+            border: 1px solid var(--line);
+            border-radius: 0.75rem;
+            background: var(--panel);
+            box-shadow: 0 0.75rem 2.5rem rgba(0, 0, 0, 0.28);
+            backdrop-filter: blur(8px);
+        }
+
+        .instrument {
+            min-width: 7rem;
+            padding: 0.55rem 0.85rem;
+            text-align: center;
+        }
+
+        .instrument-label {
+            display: block;
+            color: var(--muted);
+            font-size: 0.68rem;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+        }
+
+        .instrument-value {
+            display: block;
+            margin-top: 0.15rem;
+            font-size: 1.15rem;
+            font-weight: 700;
+        }
+
+        .status-panel {
+            position: absolute;
+            top: 1rem;
+            left: 1rem;
+            width: 15rem;
+            padding: 1rem;
+        }
+
+        .status-panel h1 {
+            margin: 0 0 0.35rem;
+            font-size: 1.15rem;
+        }
+
+        .status-panel p {
+            margin: 0.25rem 0;
+            color: var(--muted);
+            font-size: 0.83rem;
+        }
+
+        .status-panel strong {
+            color: var(--cyan);
+        }
+
+        .help-panel {
+            position: absolute;
+            right: 1rem;
+            bottom: 1rem;
+            width: 17rem;
+            padding: 0.85rem 1rem;
+            color: var(--muted);
+            font-size: 0.78rem;
+        }
+
+        .help-panel b {
+            color: var(--ink);
+        }
+
+        .control-wide {
+            grid-column: span 2;
+        }
+
+        .controls {
+            position: absolute;
+            left: 1rem;
+            bottom: 1rem;
+            display: grid;
+            grid-template-columns: repeat(3, 3.2rem);
+            gap: 0.45rem;
+            pointer-events: auto;
+        }
+
+        .controls button,
+        .action-button {
+            border: 1px solid var(--line);
+            border-radius: 0.65rem;
+            background: var(--panel);
+            color: var(--ink);
+            font-weight: 700;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        .controls button {
+            height: 3.2rem;
+            font-size: 1.15rem;
+        }
+
+        .controls button:active,
+        .controls button.active {
+            background: rgba(94, 234, 212, 0.22);
+        }
+
+        .action-button {
+            position: absolute;
+            right: 1rem;
+            top: 1rem;
+            padding: 0.65rem 0.9rem;
+            pointer-events: auto;
+        }
+
+        .back-button {
+            top: 4.2rem;
+            text-decoration: none;
+        }
+
+        .message {
+            position: absolute;
+            top: 44%;
+            left: 50%;
+            max-width: min(90vw, 32rem);
+            padding: 1rem 1.25rem;
+            border: 1px solid var(--line);
+            border-radius: 0.75rem;
+            background: var(--panel);
+            font-size: 1.05rem;
+            font-weight: 700;
+            text-align: center;
+            transform: translate(-50%, -50%);
+            transition: opacity 0.25s ease;
+        }
+
+        .message.hidden {
+            opacity: 0;
+        }
+
+        .start-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            display: grid;
+            place-items: center;
+            padding: 1.25rem;
+            background:
+                radial-gradient(circle at 20% 20%, rgba(94, 234, 212, 0.18), transparent 32rem),
+                linear-gradient(135deg, rgba(3, 15, 25, 0.96), rgba(8, 36, 52, 0.92));
+            transition: opacity 0.25s ease, visibility 0.25s ease;
+        }
+
+        .start-screen.hidden {
+            visibility: hidden;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .start-card {
+            width: min(100%, 43rem);
+            padding: clamp(1.5rem, 5vw, 3rem);
+            border: 1px solid var(--line);
+            border-radius: 1.25rem;
+            background: rgba(5, 21, 35, 0.94);
+            box-shadow: 0 1.5rem 5rem rgba(0, 0, 0, 0.45);
+            text-align: center;
+        }
+
+        .start-card h1 {
+            margin: 0;
+            font-size: clamp(2.25rem, 8vw, 4.25rem);
+            line-height: 1;
+        }
+
+        .start-card .tagline {
+            margin: 0.75rem 0 1.5rem;
+            color: var(--cyan);
+            font-size: 1.05rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .objective {
+            margin: 0 auto 1.5rem;
+            padding: 1.15rem;
+            border-left: 0.25rem solid var(--amber);
+            border-radius: 0.5rem;
+            background: rgba(251, 191, 36, 0.08);
+            text-align: left;
+        }
+
+        .objective h2 {
+            margin: 0 0 0.35rem;
+            color: var(--amber);
+            font-size: 1.15rem;
+        }
+
+        .objective p {
+            margin: 0;
+            color: var(--ink);
+        }
+
+        .instruction-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0.75rem;
+            margin-bottom: 1.75rem;
+            text-align: left;
+        }
+
+        .instruction {
+            padding: 0.85rem;
+            border: 1px solid var(--line);
+            border-radius: 0.75rem;
+            background: rgba(255, 255, 255, 0.035);
+        }
+
+        .instruction strong {
+            display: block;
+            margin-bottom: 0.25rem;
+            color: var(--cyan);
+        }
+
+        .instruction span {
+            color: var(--muted);
+            font-size: 0.83rem;
+        }
+
+        .start-button {
+            padding: 0.85rem 1.6rem;
+            border: 0;
+            border-radius: 999px;
+            background: var(--cyan);
+            color: #042326;
+            font-size: 1rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .start-button:hover,
+        .start-button:focus-visible {
+            transform: translateY(-2px);
+            box-shadow: 0 0.75rem 1.75rem rgba(94, 234, 212, 0.25);
+        }
+
+        .start-button:focus-visible {
+            outline: 3px solid rgba(94, 234, 212, 0.35);
+            outline-offset: 4px;
+        }
+
+        @media (max-width: 750px) {
+            .instruction-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .status-panel {
+                top: 0.7rem;
+                left: 0.7rem;
+                width: 12.5rem;
+            }
+
+            .topbar {
+                top: auto;
+                bottom: 0.7rem;
+                left: 50%;
+            }
+
+            .instrument {
+                min-width: 5.4rem;
+                padding: 0.45rem;
+            }
+
+            .help-panel {
+                display: none;
+            }
+
+            .controls {
+                left: 0.7rem;
+                bottom: 5.2rem;
+            }
+
+            .action-button {
+                top: 0.7rem;
+                right: 0.7rem;
+            }
+
+            .back-button {
+                top: 4.1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="game" aria-label="Airplane flight simulator"></canvas>
+
+    <section class="start-screen" id="startScreen" aria-labelledby="startTitle">
+        <div class="start-card">
+            <h1 id="startTitle">Skybound</h1>
+            <p class="tagline">Checkpoint Flight Challenge</p>
+
+            <div class="objective">
+                <h2>Your objective</h2>
+                <p>Complete three missions with 5, 8, and 10 glowing amber checkpoints. Gain at least 700 feet before leaving the runway, stay between 400 and 3,000 feet, and complete every route without leaving the expanded flight area.</p>
+            </div>
+
+            <div class="instruction-grid">
+                <div class="instruction">
+                    <strong>1. Gain speed and altitude</strong>
+                    <span>Hold <b>W</b> to add throttle. You need speed before the plane can climb.</span>
+                </div>
+                <div class="instruction">
+                    <strong>2. Steer</strong>
+                    <span>Use <b>A / D</b> to turn.</span>
+                </div>
+                <div class="instruction">
+                    <strong>3. Clear the rings</strong>
+                    <span>Hold <b>↑</b> to gain altitude and <b>↓</b> to descend. Fly through each amber ring at altitude.</span>
+                </div>
+            </div>
+
+            <button class="start-button" id="startButton" type="button">Start the flight</button>
+        </div>
+    </section>
+
+    <div class="hud">
+        <section class="status-panel" aria-live="polite">
+            <h1>Skybound</h1>
+            <p id="missionText">Reach the amber checkpoints.</p>
+            <p>Mission <strong id="missionCount">1 / 3</strong></p>
+            <p>Checkpoint <strong id="checkpointCount">0 / 5</strong></p>
+            <p>Flight <strong id="flightStatus">Ready</strong></p>
+        </section>
+
+        <div class="topbar">
+            <div class="instrument">
+                <span class="instrument-label">Speed</span>
+                <span class="instrument-value" id="speed">0 kt</span>
+            </div>
+            <div class="instrument">
+                <span class="instrument-label">Altitude</span>
+                <span class="instrument-value" id="altitude">0 ft</span>
+            </div>
+            <div class="instrument">
+                <span class="instrument-label">Heading</span>
+                <span class="instrument-value" id="heading">000°</span>
+            </div>
+        </div>
+
+        <div class="help-panel">
+            <b>Controls</b><br>
+            A / D: bank and turn<br>
+            W / S: accelerate / decelerate<br>
+            ↑ / ↓: gain / lose altitude<br>
+            Space: brake
+        </div>
+
+        <div class="controls" aria-label="Touch flight controls">
+            <button data-key="KeyA" aria-label="Turn left">↶</button>
+            <button data-key="ArrowUp" aria-label="Gain altitude">↑</button>
+            <button data-key="KeyD" aria-label="Turn right">↷</button>
+            <button data-key="ArrowDown" aria-label="Lose altitude">↓</button>
+            <button data-key="Space" aria-label="Brake">■</button>
+            <button data-key="KeyW" aria-label="Accelerate" class="control-wide">ACCELERATE</button>
+            <button data-key="KeyS" aria-label="Decelerate">DECELERATE</button>
+        </div>
+
+        <button class="action-button" id="restart" type="button">Restart</button>
+        <a class="action-button back-button" href="fromscratch.html">Back to Travel Guide</a>
+        <div class="message hidden" id="message"></div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('game');
+        const context = canvas.getContext('2d');
+        const speedElement = document.getElementById('speed');
+        const altitudeElement = document.getElementById('altitude');
+        const headingElement = document.getElementById('heading');
+        const checkpointElement = document.getElementById('checkpointCount');
+        const missionCountElement = document.getElementById('missionCount');
+        const statusElement = document.getElementById('flightStatus');
+        const missionElement = document.getElementById('missionText');
+        const messageElement = document.getElementById('message');
+        const startScreen = document.getElementById('startScreen');
+        const startButton = document.getElementById('startButton');
+
+        const keys = new Set();
+        const state = {
+            x: 0,
+            y: 0,
+            heading: 0,
+            speed: 0,
+            altitude: 0,
+            throttle: 0,
+            pitch: 0,
+            roll: 0,
+            mission: 1,
+            checkpoint: 0,
+            takeoffComplete: false,
+            crashed: false,
+            completed: false,
+            lastTime: performance.now()
+        };
+
+        const missions = [
+            {
+                name: 'Mission 1',
+                checkpoints: [
+                    { x: 280, y: -260 },
+                    { x: 610, y: -40 },
+                    { x: 440, y: 300 },
+                    { x: -120, y: 430 },
+                    { x: -480, y: 110 }
+                ]
+            },
+            {
+                name: 'Mission 2',
+                checkpoints: [
+                    { x: 700, y: -380 },
+                    { x: 1040, y: -760 },
+                    { x: 1500, y: -500 },
+                    { x: 1700, y: 120 },
+                    { x: 1280, y: 700 },
+                    { x: 700, y: 980 },
+                    { x: 0, y: 1150 },
+                    { x: -850, y: 700 }
+                ]
+            },
+            {
+                name: 'Mission 3',
+                checkpoints: [
+                    { x: -700, y: -900 },
+                    { x: -1200, y: -1300 },
+                    { x: -1700, y: -900 },
+                    { x: -1900, y: -250 },
+                    { x: -1500, y: 500 },
+                    { x: -850, y: 1100 },
+                    { x: 100, y: 1550 },
+                    { x: 900, y: 1300 },
+                    { x: 1600, y: 650 },
+                    { x: 1850, y: -400 }
+                ]
+            }
+        ];
+
+        const TAKEOFF_ALTITUDE = 70;
+        const MIN_SAFE_ALTITUDE = 40;
+        const MAX_SAFE_ALTITUDE = 300;
+        const RUNWAY_HALF_WIDTH = 36;
+        const RUNWAY_END = -260;
+        const FLIGHT_AREA_RADIUS = 2200;
+
+        function resize() {
+            const scale = window.devicePixelRatio || 1;
+            canvas.width = window.innerWidth * scale;
+            canvas.height = window.innerHeight * scale;
+            canvas.style.width = `${window.innerWidth}px`;
+            canvas.style.height = `${window.innerHeight}px`;
+            context.setTransform(scale, 0, 0, scale, 0, 0);
+        }
+
+        function showMessage(text, duration = 2200) {
+            messageElement.textContent = text;
+            messageElement.classList.remove('hidden');
+            clearTimeout(showMessage.timer);
+            showMessage.timer = setTimeout(() => {
+                messageElement.classList.add('hidden');
+            }, duration);
+        }
+
+        function reset() {
+            const restartMission = state.mission;
+            Object.assign(state, {
+                x: 0,
+                y: 0,
+                heading: 0,
+                speed: 0,
+                altitude: 0,
+                throttle: 0,
+                pitch: 0,
+                roll: 0,
+                mission: restartMission,
+                checkpoint: 0,
+                takeoffComplete: false,
+                crashed: false,
+                completed: false,
+                lastTime: performance.now()
+            });
+            updateMissionHud();
+            statusElement.textContent = 'Ready';
+            showMessage('Press W to accelerate');
+        }
+
+        function startGame() {
+            startScreen.classList.add('hidden');
+            startButton.blur();
+            showMessage('Mission started — reach checkpoint 1');
+        }
+
+        function activeCheckpoints() {
+            return missions[state.mission - 1].checkpoints;
+        }
+
+        function updateMissionHud() {
+            const mission = missions[state.mission - 1];
+            missionCountElement.textContent = `${state.mission} / ${missions.length}`;
+            checkpointElement.textContent = `${state.checkpoint} / ${mission.checkpoints.length}`;
+            missionElement.textContent = `${mission.name}: Reach ${mission.checkpoints.length} checkpoints.`;
+        }
+
+        function loseGame(reason) {
+            state.crashed = true;
+            state.speed = 0;
+            state.throttle = 0;
+            state.pitch = 0;
+            state.roll = 0;
+            keys.clear();
+            statusElement.textContent = 'Crashed';
+            missionElement.textContent = reason;
+            showMessage(`You lose! Restart game — ${reason}`, 8000);
+        }
+
+        function update(delta) {
+            if (state.crashed || state.completed) {
+                return;
+            }
+
+            const throttleInput = keys.has('KeyW');
+            const throttleDown = keys.has('KeyS');
+            const turnLeft = keys.has('ArrowLeft') || keys.has('KeyA');
+            const turnRight = keys.has('ArrowRight') || keys.has('KeyD');
+            const braking = keys.has('Space');
+            const climbing = keys.has('ArrowUp');
+            const descending = keys.has('ArrowDown');
+
+            if (throttleInput) {
+                state.throttle = Math.min(100, state.throttle + 32 * delta);
+            }
+            if (throttleDown) {
+                state.throttle = Math.max(0, state.throttle - 32 * delta);
+            }
+
+            const targetSpeed = state.throttle * 1.65;
+            const acceleration = targetSpeed > state.speed ? 18 : 26;
+            state.speed += (targetSpeed - state.speed) * Math.min(1, acceleration * delta);
+
+            if (braking) {
+                state.speed = Math.max(0, state.speed - 55 * delta);
+            }
+
+            const turn = (turnRight ? 1 : 0) - (turnLeft ? 1 : 0);
+            state.roll += (turn * 0.75 - state.roll) * Math.min(1, 5 * delta);
+            state.heading += turn * (0.45 + state.speed / 230) * delta;
+
+            state.pitch += ((turn ? turn * 0.12 : 0) - state.pitch) * Math.min(1, 3 * delta);
+
+            if (climbing && state.speed > 20) {
+                state.altitude += 55 * delta;
+            } else if (descending) {
+                state.altitude -= 55 * delta;
+            } else if (state.altitude > 0) {
+                state.altitude -= 6 * delta;
+            }
+            state.altitude = Math.max(0, state.altitude);
+
+            if (state.speed < 12 && state.altitude > 0) {
+                state.altitude = Math.max(0, state.altitude - 38 * delta);
+            }
+
+            const headingRadians = state.heading;
+            state.x += Math.sin(headingRadians) * state.speed * delta * 3.2;
+            state.y -= Math.cos(headingRadians) * state.speed * delta * 3.2;
+
+            if (state.altitude > MAX_SAFE_ALTITUDE) {
+                loseGame('Altitude too high — above 3,000 ft.');
+                return;
+            }
+
+            const leftRunway = state.y < RUNWAY_END || Math.abs(state.x) > RUNWAY_HALF_WIDTH;
+            if (!state.takeoffComplete && leftRunway) {
+                if (state.altitude < TAKEOFF_ALTITUDE) {
+                    loseGame('Not enough altitude to leave the runway.');
+                    return;
+                }
+                state.takeoffComplete = true;
+            }
+
+            if (state.takeoffComplete && state.altitude < MIN_SAFE_ALTITUDE) {
+                loseGame('Altitude too low — below 400 ft.');
+                return;
+            }
+
+            const checkpoints = activeCheckpoints();
+            const target = checkpoints[state.checkpoint];
+            if (target) {
+                const distance = Math.hypot(state.x - target.x, state.y - target.y);
+                if (distance < 55 && state.altitude > 70) {
+                    state.checkpoint += 1;
+                    if (state.checkpoint === checkpoints.length) {
+                        if (state.mission < missions.length) {
+                            state.mission += 1;
+                            state.checkpoint = 0;
+                            updateMissionHud();
+                            showMessage(`${missions[state.mission - 1].name} started — reach checkpoint 1`, 4000);
+                        } else {
+                            state.completed = true;
+                            statusElement.textContent = 'All missions complete';
+                            updateMissionHud();
+                            missionElement.textContent = 'You cleared every checkpoint.';
+                            showMessage('Mission 3 complete! Excellent flying.', 5000);
+                        }
+                    } else {
+                        updateMissionHud();
+                        showMessage(`Checkpoint ${state.checkpoint} reached`);
+                    }
+                }
+            }
+
+            if (Math.hypot(state.x, state.y) > FLIGHT_AREA_RADIUS) {
+                loseGame('You left the expanded flight area.');
+            }
+        }
+
+        function drawWorld() {
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+            context.clearRect(0, 0, width, height);
+
+            const gradient = context.createLinearGradient(0, 0, 0, height);
+            gradient.addColorStop(0, '#86c8e8');
+            gradient.addColorStop(0.65, '#5b9cba');
+            gradient.addColorStop(1, '#2f6d61');
+            context.fillStyle = gradient;
+            context.fillRect(0, 0, width, height);
+
+            context.save();
+            context.translate(width / 2 - state.x, height / 2 - state.y);
+
+            context.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+            context.lineWidth = 1;
+            const gridSize = 100;
+            const startX = Math.floor((state.x - width / 2) / gridSize) * gridSize - gridSize;
+            const endX = Math.floor((state.x + width / 2) / gridSize) * gridSize + gridSize;
+            const startY = Math.floor((state.y - height / 2) / gridSize) * gridSize - gridSize;
+            const endY = Math.floor((state.y + height / 2) / gridSize) * gridSize + gridSize;
+
+            for (let x = startX; x <= endX; x += gridSize) {
+                context.beginPath();
+                context.moveTo(x, startY);
+                context.lineTo(x, endY);
+                context.stroke();
+            }
+            for (let y = startY; y <= endY; y += gridSize) {
+                context.beginPath();
+                context.moveTo(startX, y);
+                context.lineTo(endX, y);
+                context.stroke();
+            }
+
+            drawFlightAreaBoundary();
+            drawRunway();
+            drawCheckpoints();
+            drawAircraft();
+            context.restore();
+        }
+
+        function drawFlightAreaBoundary() {
+            context.save();
+            context.setLineDash([18, 14]);
+            context.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+            context.lineWidth = 5;
+            context.beginPath();
+            context.arc(0, 0, FLIGHT_AREA_RADIUS, 0, Math.PI * 2);
+            context.stroke();
+
+            context.setLineDash([]);
+            context.strokeStyle = 'rgba(94, 234, 212, 0.35)';
+            context.lineWidth = 14;
+            context.beginPath();
+            context.arc(0, 0, FLIGHT_AREA_RADIUS, 0, Math.PI * 2);
+            context.stroke();
+            context.restore();
+        }
+
+        function drawRunway() {
+            context.fillStyle = '#3b4650';
+            context.fillRect(-36, -260, 72, 520);
+            context.fillStyle = '#f5f5f5';
+            for (let y = -230; y < 230; y += 55) {
+                context.fillRect(-3, y, 6, 28);
+            }
+        }
+
+        function drawCheckpoints() {
+            activeCheckpoints().forEach((point, index) => {
+                if (index < state.checkpoint) {
+                    return;
+                }
+
+                context.save();
+                context.translate(point.x, point.y);
+                context.strokeStyle = index === state.checkpoint ? '#fbbf24' : 'rgba(251, 191, 36, 0.4)';
+                context.lineWidth = index === state.checkpoint ? 4 : 2;
+                context.beginPath();
+                context.arc(0, 0, 34, 0, Math.PI * 2);
+                context.stroke();
+                context.beginPath();
+                context.arc(0, 0, 12, 0, Math.PI * 2);
+                context.stroke();
+                context.fillStyle = '#fff';
+                context.font = '700 15px Arial';
+                context.textAlign = 'center';
+                context.textBaseline = 'middle';
+                context.fillText(String(index + 1), 0, 0);
+                context.restore();
+            });
+        }
+
+        function drawAircraft() {
+            context.save();
+            context.translate(state.x, state.y);
+            context.rotate(state.heading);
+            context.scale(1 + state.altitude / 1800, 1 + state.altitude / 1800);
+
+            context.fillStyle = '#ffffff';
+            context.strokeStyle = '#102b3c';
+            context.lineWidth = 2;
+            context.beginPath();
+            context.moveTo(0, -26);
+            context.lineTo(9, 12);
+            context.lineTo(28, 20);
+            context.lineTo(28, 26);
+            context.lineTo(8, 21);
+            context.lineTo(5, 30);
+            context.lineTo(-5, 30);
+            context.lineTo(-8, 21);
+            context.lineTo(-28, 26);
+            context.lineTo(-28, 20);
+            context.lineTo(-9, 12);
+            context.closePath();
+            context.fill();
+            context.stroke();
+
+            context.fillStyle = '#3b82f6';
+            context.beginPath();
+            context.moveTo(0, -18);
+            context.lineTo(5, 8);
+            context.lineTo(-5, 8);
+            context.closePath();
+            context.fill();
+            context.restore();
+        }
+
+        function updateHud() {
+            speedElement.textContent = `${Math.round(state.speed)} kt`;
+            altitudeElement.textContent = `${Math.round(state.altitude * 10)} ft`;
+            const degrees = ((state.heading * 180 / Math.PI) % 360 + 360) % 360;
+            headingElement.textContent = `${String(Math.round(degrees)).padStart(3, '0')}°`;
+        }
+
+        function frame(now) {
+            const delta = Math.min(0.05, (now - state.lastTime) / 1000);
+            state.lastTime = now;
+            update(delta);
+            drawWorld();
+            updateHud();
+            requestAnimationFrame(frame);
+        }
+
+        window.addEventListener('keydown', event => {
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) {
+                event.preventDefault();
+            }
+            keys.add(event.code);
+        });
+
+        window.addEventListener('keyup', event => {
+            keys.delete(event.code);
+        });
+
+        document.querySelectorAll('[data-key]').forEach(button => {
+            const key = button.dataset.key;
+            const press = event => {
+                event.preventDefault();
+                keys.add(key);
+                button.classList.add('active');
+            };
+            const release = event => {
+                event.preventDefault();
+                keys.delete(key);
+                button.classList.remove('active');
+            };
+            button.addEventListener('pointerdown', press);
+            button.addEventListener('pointerup', release);
+            button.addEventListener('pointercancel', release);
+            button.addEventListener('pointerleave', release);
+        });
+
+        document.getElementById('restart').addEventListener('click', reset);
+        startButton.addEventListener('click', startGame);
+        window.addEventListener('resize', resize);
+
+        resize();
+        reset();
+        requestAnimationFrame(frame);
+    </script>
+</body>
+</html>
